@@ -1,0 +1,18 @@
+[package]
+name = "handicap-chess"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+eframe = { version = "0.38", features = ["persistence"] }
+egui = "0.38"
+egui_extras = { version = "0.38", features = ["svg", "image"] }
+egui_plot = "0.39"
+shakmaty = "0.31"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+crossbeam-channel = "0.5"
+rfd = "0.18"
+which = "8"
+local-ip-address = "0.6"
+rodio = { version = "0.23", default-features = false, features = ["playback", "wav"] }
