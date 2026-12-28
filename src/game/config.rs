@@ -66,6 +66,10 @@ pub struct SideHandicap {
     pub move_hints: u8,
     /// Number of piece-type-only hints.
     pub piece_hints: u8,
+    /// Piece-type hints are unlimited and shown automatically every turn
+    /// (`piece_hints` is then ignored).
+    #[serde(default)]
+    pub unlimited_piece_hints: bool,
 }
 
 impl Default for SideHandicap {
@@ -76,6 +80,7 @@ impl Default for SideHandicap {
             increment_secs: 3,
             move_hints: 0,
             piece_hints: 0,
+            unlimited_piece_hints: false,
         }
     }
 }
@@ -99,7 +104,11 @@ impl SideHandicap {
     }
 
     pub fn has_hints(&self) -> bool {
-        self.move_hints > 0 || self.piece_hints > 0
+        self.move_hints > 0 || self.has_piece_hints()
+    }
+
+    pub fn has_piece_hints(&self) -> bool {
+        self.unlimited_piece_hints || self.piece_hints > 0
     }
 }
 

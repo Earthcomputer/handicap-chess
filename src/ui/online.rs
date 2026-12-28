@@ -226,6 +226,16 @@ impl Online {
                 self.hint = HintView::None;
             }
             SessionEvent::OpponentUsedHint(kind) => {
+                // Automatic every-turn hints aren't worth announcing.
+                let auto = self
+                    .session
+                    .game
+                    .as_ref()
+                    .zip(self.session.my_side())
+                    .is_some_and(|(g, me)| g.unlimited_hints(me.other(), kind));
+                if auto {
+                    return;
+                }
                 self.sounds.push(Sfx::Hint);
                 self.notify(match kind {
                     HintKind::Move => format!("{opp} consulted an engine move hint"),
@@ -286,7 +296,13 @@ impl Online {
                         .and_then(|u| u.to_move(&game.pos).ok())
                     {
                         Some(mv) => {
-                            self.sounds.push(Sfx::Hint);
+                            let auto = self
+                                .session
+                                .my_side()
+                                .is_some_and(|me| game.unlimited_hints(me, kind));
+                            if !auto {
+                                self.sounds.push(Sfx::Hint);
+                            }
                             HintView::Shown {
                                 kind,
                                 ply,
@@ -317,10 +333,17 @@ impl Online {
         if !self.session.use_hint(kind) {
             return;
         }
-        self.notify(match kind {
-            HintKind::Move => "You consulted an engine move hint",
-            HintKind::Piece => "You consulted a piece-type hint",
-        });
+        let game = self.session.game.as_ref().unwrap();
+        let auto = self
+            .session
+            .my_side()
+            .is_some_and(|me| game.unlimited_hints(me, kind));
+        if !auto {
+            self.notify(match kind {
+                HintKind::Move => "You consulted an engine move hint",
+                HintKind::Piece => "You consulted a piece-type hint",
+            });
+        }
         let game = self.session.game.as_ref().unwrap();
         let strength = game.resolved.config.hint_strength;
         let moves = game.moves.iter().map(|m| m.uci.clone()).collect();
@@ -432,7 +455,9 @@ impl Online {
         if h.move_hints > 0 {
             bits.push(format!("🔍 {m}/{} move hints", h.move_hints));
         }
-        if h.piece_hints > 0 {
+        if h.unlimited_piece_hints {
+            bits.push("♟ unlimited piece hints".into());
+        } else if h.piece_hints > 0 {
             bits.push(format!("♟ {p}/{} piece hints", h.piece_hints));
         }
         if !bits.is_empty() {
@@ -454,11 +479,18 @@ impl Online {
         let my_turn = game.turn() == me && !self.session.has_pending_move();
         let left_move = game.hints_left(me, HintKind::Move);
         let left_piece = game.hints_left(me, HintKind::Piece);
+        let auto_piece = game.unlimited_hints(me, HintKind::Piece);
         let thinking = matches!(self.hint, HintView::Thinking { .. });
+        // Unlimited piece-type hints are fetched automatically once per turn.
+        let mut clicked = (auto_piece
+            && my_turn
+            && !thinking
+            && !game.hints_this_turn.contains(&HintKind::Piece)
+            && engine.engine.as_ref().is_some_and(|e| e.is_ready()))
+        .then_some(HintKind::Piece);
         if game.resolved.handicap(me).has_hints() {
             ui.heading("Engine help");
             let engine_ok = engine.engine.as_ref().is_some_and(|e| e.is_ready());
-            let mut clicked = None;
             ui.horizontal(|ui| {
                 let enabled = my_turn && engine_ok && !thinking;
                 let tip = if !engine_ok {
@@ -479,14 +511,15 @@ impl Online {
                 {
                     clicked = Some(HintKind::Move);
                 }
-                if ui
-                    .add_enabled(
-                        enabled && left_piece > 0,
-                        egui::Button::new(format!("♟ Piece type ({left_piece})")),
-                    )
-                    .on_hover_text(tip)
-                    .on_disabled_hover_text(tip)
-                    .clicked()
+                if !auto_piece
+                    && ui
+                        .add_enabled(
+                            enabled && left_piece > 0,
+                            egui::Button::new(format!("♟ Piece type ({left_piece})")),
+                        )
+                        .on_hover_text(tip)
+                        .on_disabled_hover_text(tip)
+                        .clicked()
                 {
                     clicked = Some(HintKind::Piece);
                 }

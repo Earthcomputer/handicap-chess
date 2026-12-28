@@ -126,7 +126,9 @@ impl AnalysisView {
             if h.move_hints > 0 {
                 bits.push(format!("{} move hints", h.move_hints));
             }
-            if h.piece_hints > 0 {
+            if h.unlimited_piece_hints {
+                bits.push("unlimited piece hints".into());
+            } else if h.piece_hints > 0 {
                 bits.push(format!("{} piece hints", h.piece_hints));
             }
             if !bits.is_empty() {

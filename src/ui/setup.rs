@@ -229,7 +229,12 @@ fn side_editor(ui: &mut egui::Ui, h: &mut SideHandicap, id: &str, timed: bool) {
     });
     ui.horizontal(|ui| {
         ui.label("♟ Piece-type hints:");
-        ui.add(egui::DragValue::new(&mut h.piece_hints).range(0..=50));
+        ui.add_enabled(
+            !h.unlimited_piece_hints,
+            egui::DragValue::new(&mut h.piece_hints).range(0..=50),
+        );
+        ui.checkbox(&mut h.unlimited_piece_hints, "Unlimited")
+            .on_hover_text("Show the piece type automatically every turn");
     });
 }
 

@@ -5,7 +5,7 @@ A desktop chess app for two players of different strengths. It is written in Rus
 - **Material odds**: remove pieces from the starting position, using presets or by clicking pieces.
 - **Time odds**: each player has their own base time and increment.
 - **Best-move hints**: N per game. The player chooses when to use one and sees the engine's top move.
-- **Piece-type hints**: M per game. The player sees only which piece type the engine would move, not where it goes.
+- **Piece-type hints**: M per game, or unlimited. The player sees only which piece type the engine would move, not where it goes. When unlimited, the piece type is shown automatically at the start of every turn.
 
 Hint use is visible to both players. After the game, both players get a full engine analysis: an eval graph, inaccuracy/mistake/blunder markers, accuracy, best lines, free exploration and PGN export.
 

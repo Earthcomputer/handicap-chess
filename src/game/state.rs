@@ -155,20 +155,31 @@ impl MatchState {
         self.hints_left[side.idx()][kind_idx(kind)]
     }
 
+    /// Whether `side` has an unlimited supply of this kind of hint.
+    pub fn unlimited_hints(&self, side: Side, kind: HintKind) -> bool {
+        kind == HintKind::Piece && self.resolved.handicap(side).unlimited_piece_hints
+    }
+
     /// Spend a hint if allowed: it must be `side`'s turn, the game must be running and a hint
     /// of that kind must remain.
     pub fn try_use_hint(&mut self, side: Side, kind: HintKind) -> bool {
-        if self.is_over() || self.turn() != side || self.hints_left(side, kind) == 0 {
+        let unlimited = self.unlimited_hints(side, kind);
+        if self.is_over() || self.turn() != side || (!unlimited && self.hints_left(side, kind) == 0)
+        {
             return false;
         }
-        self.hints_left[side.idx()][kind_idx(kind)] -= 1;
+        if !unlimited {
+            self.hints_left[side.idx()][kind_idx(kind)] -= 1;
+        }
         self.hints_this_turn.push(kind);
         true
     }
 
     /// Undo a predicted hint use that the host rejected.
     pub fn refund_hint(&mut self, side: Side, kind: HintKind) {
-        self.hints_left[side.idx()][kind_idx(kind)] += 1;
+        if !self.unlimited_hints(side, kind) {
+            self.hints_left[side.idx()][kind_idx(kind)] += 1;
+        }
         if let Some(i) = self.hints_this_turn.iter().position(|k| *k == kind) {
             self.hints_this_turn.remove(i);
         }
@@ -407,6 +418,26 @@ mod tests {
         st.apply_uci("e2e4", 0).unwrap();
         assert_eq!(st.moves[0].hints, vec![HintKind::Move, HintKind::Piece]);
         assert!(st.hints_this_turn.is_empty());
+    }
+
+    #[test]
+    fn unlimited_piece_hints_never_run_out() {
+        let mut cfg = GameConfig {
+            color: ColorChoice::HostWhite,
+            ..Default::default()
+        };
+        cfg.host.unlimited_piece_hints = true;
+        let mut st = new_state(cfg);
+        for m in ["e2e4", "e7e5", "g1f3", "b8c6"] {
+            if st.turn() == Side::White {
+                assert!(st.try_use_hint(Side::White, HintKind::Piece));
+            } else {
+                assert!(!st.try_use_hint(Side::Black, HintKind::Piece));
+            }
+            st.apply_uci(m, 0).unwrap();
+        }
+        assert!(!st.try_use_hint(Side::White, HintKind::Move));
+        assert_eq!(st.moves[2].hints, vec![HintKind::Piece]);
     }
 
     #[test]
